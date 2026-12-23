@@ -1,5 +1,5 @@
 appname=inknote-users
-version=0.1.0
+version=0.1.1
 display_name=墨签协作版
 desc=用自己的 NAS 保存和分享便签。支持注册审批、指定用户协作、限时只读链接和分享密码。自动识别文本格式，提供代码高亮、JSON 格式化和 Markdown 预览。新便签默认仅自己可见，最后修改 7 天后删除，可自定义保留时间。
 platform=x86
@@ -13,4 +13,4 @@ os_min_version=1.2.1200
 service_port=18738
 ctl_stop=true
 checkport=true
-changelog=首个原生协作版。安装时设置独立管理员账号，注册默认需要审批。短地址读写需登录授权，公开分享使用独立只读长链接。监听 IPv4 HTTP 18738，默认关闭 IPv6。
+changelog=修复通过飞牛 Connect 等代理打开墨签时可能出现的来源校验错误，增加首页重试。保留数据重装时可在向导中重设原管理员密码，普通升级保留密码。

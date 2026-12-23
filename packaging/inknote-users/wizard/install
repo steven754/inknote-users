@@ -1,8 +1,8 @@
 [
   {
-    "stepTitle": "创建墨签管理员",
+    "stepTitle": "设置墨签管理员",
     "items": [
-      {"type":"tips","helpText":"墨签使用独立账号，不创建飞牛系统用户。请勿复用 NAS 密码。新用户默认需管理员在 /admin 审核。新便签默认仅本人可见，主动公开后的长链接允许访客只读。"},
+      {"type":"tips","helpText":"首次安装将创建管理员。保留数据重装时，请填写原管理员账号及新密码。原密码和该管理员所有登录会话将失效，已有便签和其他用户不变。墨签账号与飞牛系统账号相互独立。请勿复用 NAS 密码。新用户默认需管理员在 /admin 审核。新便签默认仅本人可见，主动公开后的长链接允许访客只读。"},
       {"type":"text","field":"wizard_inknote_user","label":"管理员账号","default":"admin","rules":[{"required":true,"message":"请输入管理员账号"},{"pattern":"^[a-zA-Z0-9_一-龥-]{1,32}$","message":"请输入 1 至 32 个汉字、英文字母、数字、下划线或短横线"}]},
       {"type":"password","field":"wizard_inknote_password","label":"管理员密码（8 至 72 字节）","rules":[{"required":true,"message":"请输入管理密码"},{"min":8,"max":72,"message":"请使用 8 至 72 位密码，最多 72 字节"}]},
       {"type":"tips","helpText":"应用监听 IPv4 HTTP 18738，IPv6 默认关闭。请仅在可信网络使用，外部访问请配置 HTTPS 和防火墙。数据单独存储，不读取其他版本的便签。"}

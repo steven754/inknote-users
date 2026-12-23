@@ -4,6 +4,6 @@ umask 077
 password=$wizard_inknote_password
 unset wizard_inknote_password
 if ! printf '%s' "$password" | INKNOTE_ADMIN_USER="$wizard_inknote_user" INKNOTE_DATA="$TRIM_PKGVAR/data" "$TRIM_APPDEST/inknote-users" --initialize; then
-  echo '无法初始化墨签，请检查管理员账号、密码长度和数据目录。' > "$TRIM_TEMP_LOGFILE"
+  echo '无法设置墨签管理员。保留数据重装须填写原管理员账号，请检查账号、密码长度及数据目录。' > "$TRIM_TEMP_LOGFILE"
   exit 1
 fi

@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strings"
 
@@ -66,7 +65,13 @@ func startManaged(a *app, name, password string) (*manager, error) {
 		return nil, e
 	}
 	e = a.db.QueryRow("SELECT name FROM accounts WHERE admin=1").Scan(&m.adminName)
-	if e == sql.ErrNoRows {
+	// Only the explicit install callback supplies a password. Service start and
+	// in-place upgrades pass an empty password and never change credentials.
+	if e == sql.ErrNoRows || (e == nil && password != "") {
+		creating := e == sql.ErrNoRows
+		if !creating && name != m.adminName {
+			return nil, errors.New("保留数据重装时，请输入原墨签管理员账号")
+		}
 		if !accountName.MatchString(name) || !validPassword(password) {
 			return nil, errors.New("请先配置管理账号与 8–72 字节的密码")
 		}
@@ -74,8 +79,12 @@ func startManaged(a *app, name, password string) (*manager, error) {
 		if err != nil {
 			return nil, err
 		}
-		_, e = a.db.Exec("INSERT INTO accounts(name,pass,admin) VALUES(?,?,1)", name, string(hash))
-		m.adminName = name
+		if creating {
+			_, e = a.db.Exec("INSERT INTO accounts(name,pass,admin) VALUES(?,?,1)", name, string(hash))
+			m.adminName = name
+		} else {
+			e = m.updateAccount(name, "UPDATE accounts SET pass=? WHERE name=? AND admin=1", string(hash), name)
+		}
 	}
 	if e != nil {
 		return nil, e
@@ -257,7 +266,7 @@ func (m *manager) newSession(w http.ResponseWriter, r *http.Request, user string
 		}
 	}
 	m.sessions[digest] = s
-	http.SetCookie(w, &http.Cookie{Name: "inknote_managed", Value: key, Path: "/", HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode, MaxAge: lifetime})
+	http.SetCookie(w, &http.Cookie{Name: "inknote_managed", Value: key, Path: "/", HttpOnly: true, Secure: secureRequest(r), SameSite: http.SameSiteLaxMode, MaxAge: lifetime})
 	return s
 }
 func (m *manager) verify(w http.ResponseWriter, r *http.Request, hash, pw string) bool {
@@ -315,21 +324,19 @@ func (m *manager) handlerManaged() http.Handler {
 			http.Error(w, "未构建前端", 500)
 			return
 		}
+		setPageCookie(w, r)
 		h.Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(data)
 	})
 }
 func (m *manager) handle(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" || r.Header.Get("X-InkNote") != "1" || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+	if r.Method != "POST" || r.Header.Get("X-InkNote") != "1" {
 		fail(w, 403, "请从墨签页面操作")
 		return
 	}
-	if origin := r.Header.Get("Origin"); origin != "" {
-		u, e := url.Parse(origin)
-		if e != nil || !strings.EqualFold(u.Host, r.Host) {
-			fail(w, 403, "来源不匹配")
-			return
-		}
+	if !validBrowserSource(r) {
+		fail(w, 403, "无法验证页面来源，请允许本站 Cookie 后刷新重试，或通过 NAS 内网地址访问。")
+		return
 	}
 	var q operation
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 5<<20)).Decode(&q) != nil {

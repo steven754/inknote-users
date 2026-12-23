@@ -1,7 +1,21 @@
 export async function api(op: string, params: any = {}) {
+  // Echo only the non-authentication cookie. The session remains HttpOnly.
+  const pageToken = document.cookie
+    .split('; ')
+    .find((item) => item.startsWith('inknote_page='))
+    ?.slice('inknote_page='.length)
   const res = await fetch('/api', {
+    mode: 'same-origin',
+    credentials: 'same-origin',
+    referrerPolicy: 'strict-origin',
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-InkNote': '1' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-InkNote': '1',
+      ...(pageToken && /^[0-9a-f]{48}$/.test(pageToken)
+        ? { 'X-InkNote-Page': pageToken }
+        : {}),
+    },
     body: JSON.stringify({ ...params, op }),
     signal: AbortSignal.timeout(20000),
   })

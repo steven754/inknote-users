@@ -93,6 +93,7 @@ const expire = (t: number) =>
     : '永久'
 const expired = (p: any) => p.until > 0 && p.until * 1000 <= Date.now()
 const go = (url: string) => location.assign(url)
+const retryPage = () => location.reload()
 let timer = 0,
   notifier = 0
 function notice(message: string) {
@@ -417,15 +418,21 @@ onUnmounted(() => clearTimeout(timer))
         </div>
         <h1>
           {{
-            view === 'register'
-              ? '注册墨签'
-              : view === 'login'
-                ? '登录墨签'
-                : view === 'unlock'
-                  ? '这张便签受密码保护'
-                  : '无法打开便签'
+            view === 'error' &&
+            ['/', '/login', '/admin', '/register'].includes(path)
+              ? '暂时无法打开墨签'
+              : view === 'register'
+                ? '注册墨签'
+                : view === 'login'
+                  ? '登录墨签'
+                  : view === 'unlock'
+                    ? '这张便签受密码保护'
+                    : '无法打开便签'
           }}
         </h1>
+        <p v-if="view === 'login'">
+          请使用墨签账号登录。保留数据重装后，请使用原管理员账号和重装时设置的新密码。
+        </p>
         <template v-if="view !== 'error'">
           <label v-if="view !== 'unlock'"
             >账号<input
@@ -494,7 +501,12 @@ onUnmounted(() => clearTimeout(timer))
           </button>
         </template>
         <p v-if="err" class="error">{{ err }}</p>
-        <a v-if="view === 'error'" href="/">返回首页</a>
+        <div v-if="view === 'error'" class="row">
+          <button type="button" class="primary" @click="retryPage">
+            重新加载
+          </button>
+          <a v-if="path !== '/'" href="/">返回首页</a>
+        </div>
       </form>
     </div>
     <div v-if="view === 'read'" class="reader card">
@@ -621,7 +633,8 @@ onUnmounted(() => clearTimeout(timer))
               <p>注册账号仅用于墨签，不会创建 NAS 系统用户。</p>
             </div>
             <select
-              aria-label="注册方式" :disabled="busy"
+              aria-label="注册方式"
+              :disabled="busy"
               style="width: auto"
               :value="signup"
               @change="(e) => task(() => signupMode(e))"

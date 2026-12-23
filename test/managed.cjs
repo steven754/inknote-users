@@ -4,6 +4,7 @@ const { webkit } = require(process.env.WEBKIT_RUNTIME || 'playwright-core'),
   crypto = require('node:crypto'),
   fs = require('node:fs'),
   { spawn, spawnSync } = require('node:child_process'),
+  http = require('node:http'),
   os = require('node:os')
 const output = process.env.PREVIEW_DIR
 const password = crypto.randomBytes(18).toString('hex')
@@ -11,17 +12,19 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'inknote-test-'))
 const binary = path.resolve(process.env.INKNOTE_BIN || 'build/inknote-users')
 const wizard = {
   ...process.env,
-  wizard_inknote_user: 'admin',
-  wizard_inknote_password: password,
+  wizard_inknote_user: 'owner_01',
+  wizard_inknote_password: crypto.randomBytes(18).toString('hex'),
   TRIM_PKGVAR: data,
   TRIM_APPDEST: path.dirname(binary),
   TRIM_TEMP_LOGFILE: path.join(data, 'install.log'),
 }
-for (const step of ['install_init', 'install_callback']) {
-  const result = spawnSync('bash', ['packaging/inknote-users/cmd/' + step], {
-    env: wizard,
-  })
-  assert.equal(result.status, 0, step + ' ' + result.stderr.toString())
+for (const installPassword of [wizard.wizard_inknote_password, password]) {
+  for (const step of ['install_init', 'install_callback']) {
+    const result = spawnSync('bash', ['packaging/inknote-users/cmd/' + step], {
+      env: { ...wizard, wizard_inknote_password: installPassword },
+    })
+    assert.equal(result.status, 0, step + ' ' + result.stderr.toString())
+  }
 }
 for (const entry of fs.readdirSync(path.join(data, 'data'))) {
   assert(!fs.readFileSync(path.join(data, 'data', entry)).includes(password))
@@ -35,9 +38,40 @@ const s = spawn(binary, [], {
   },
   stdio: ['ignore', 'ignore', 'pipe'],
 })
-let browser
+let browser, proxy
+
+// Simulate a relay that preserves the browser Origin but rewrites Host.
+// Some relays also omit Fetch Metadata and forwarding headers.
+async function relay(upstream) {
+  const target = new URL(upstream)
+  proxy = http.createServer((req, res) => {
+    const headers = { ...req.headers, host: target.host }
+    delete headers['sec-fetch-site']
+    delete headers['x-forwarded-host']
+    const dest = http.request(
+      {
+        hostname: target.hostname,
+        port: target.port,
+        path: req.url,
+        method: req.method,
+        headers,
+      },
+      (response) => {
+        res.writeHead(response.statusCode, response.headers)
+        response.pipe(res)
+      },
+    )
+    dest.on('error', () => {
+      res.writeHead(502)
+      res.end()
+    })
+    req.pipe(dest)
+  })
+  await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve))
+  return 'http://127.0.0.1:' + proxy.address().port
+}
 async function run() {
-  const base = await new Promise((resolve, reject) => {
+  let base = await new Promise((resolve, reject) => {
     s.stderr.on('data', (x) => {
       const m = x.toString().match(/127\.0\.0\.1:\d+/)
       if (m) resolve('http://' + m[0])
@@ -51,6 +85,7 @@ async function run() {
     }),
   )
   assert.equal(await (await fetch(base + '/healthz')).text(), 'ok')
+  if (process.env.INKNOTE_TEST_RELAY) base = await relay(base)
   browser = await webkit.launch({ headless: true })
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -78,8 +113,31 @@ async function run() {
   }
   const editor = (p) =>
     p.locator('textarea[aria-label="便签正文"]:not([readonly])')
+  if (proxy) {
+    await a.route(
+      '**/api',
+      (route) =>
+        route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: '页面需要重新加载' }),
+        }),
+      { times: 1 },
+    )
+    await a.goto(base + '/')
+    await a.getByText('暂时无法打开墨签').waitFor()
+    assert.equal(await a.getByText('返回首页').count(), 0)
+    await click(a, '重新加载')
+  } else await a.goto(base + '/')
+  await a.locator('h1').waitFor()
+  console.log(
+    'Homepage:',
+    await a.locator('h1').innerText(),
+    await a.locator('.error').allTextContents(),
+  )
+  await a.getByText('登录墨签').waitFor()
   await a.goto(base + '/admin')
-  await login(a, 'admin')
+  await login(a, 'owner_01')
   await b.goto(base + '/register')
   await b.locator('input[autocomplete="username"]').fill('lin')
   await b.locator('input[type=password]').first().fill(password)
@@ -126,6 +184,10 @@ async function run() {
   assert.match(long, /\/s\/[0-9a-f]{48}$/)
   await click(a, '关闭')
   await g.goto(short)
+  await g.getByText('登录墨签').waitFor()
+  await g.goto(base + '/s/' + '0'.repeat(48))
+  await g.getByText('无法打开便签').waitFor()
+  await g.getByText('返回首页').click()
   await g.getByText('登录墨签').waitFor()
   await g.goto(long)
   await g.getByText('仅查看').waitFor()
@@ -195,6 +257,7 @@ run()
   })
   .finally(async () => {
     if (browser) await browser.close()
+    proxy?.close()
     s.kill()
     fs.rmSync(data, { recursive: true, force: true })
   })
