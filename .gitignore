@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.admin-password
+*.pem
+*.key
+*.csr
+*.db*
+node_modules/
+server/dist/
+build/
+data/
+*.fpk
+*.zip
+.DS_Store

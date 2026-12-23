@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+export LC_ALL=C
+password=${wizard_inknote_password:-}
+if [[ -z "${wizard_inknote_user:-}" || ! "$password" =~ [^[:space:]] ]] || (( ${#password}<8 || ${#password}>72 )); then
+  echo '请输入管理员账号和 8 至 72 字节的非空白密码。' > "$TRIM_TEMP_LOGFILE"
+  exit 1
+fi

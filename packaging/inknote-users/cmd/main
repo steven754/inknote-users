@@ -1,0 +1,37 @@
+#!/bin/bash
+set -eu
+umask 077
+cd "$TRIM_APPDEST"
+pidfile="$TRIM_PKGVAR/inknote-users.pid"
+running(){
+  test -f "$pidfile" || return 1
+  pid=$(cat "$pidfile")
+  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && [[ $(cat "/proc/$pid/comm") == inknote-users ]]
+}
+ready(){
+  running && curl -fsS --max-time 1 http://127.0.0.1:18738/healthz >/dev/null 2>&1
+}
+case "$1" in
+ start)
+  if running;then ready;exit $?;fi
+  unset wizard_inknote_password
+  export INKNOTE_ADDR=0.0.0.0:18738
+  export INKNOTE_DATA="$TRIM_PKGVAR/data"
+  ./inknote-users >> "$TRIM_PKGVAR/inknote-users.log" 2>&1 </dev/null &
+  echo $! > "$pidfile"
+  for n in {1..60}; do
+    if ready;then exit 0;fi
+    sleep 0.15
+  done
+  if running; then kill -TERM "$pid"; fi
+  echo '墨签启动失败，请检查 18738 端口、数据目录和 curl。' > "$TRIM_TEMP_LOGFILE"
+  exit 1;;
+ stop)
+  if running; then kill -TERM "$pid"; fi
+  for n in {1..60};do if ! running;then exit 0;fi;sleep 0.1;done
+  exit 1;;
+ status)
+  if ready;then exit 0;fi
+  exit 3;;
+ *) exit 1;;
+esac

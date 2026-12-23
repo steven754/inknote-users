@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/logo.png" />
+    <title>墨签</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <button
+          id="path"
+          title="打开已有地址"
+          aria-label="打开已有地址"
+        ></button>
+        <input
+          id="target"
+          hidden
+          aria-label="已有地址"
+          maxlength="80"
+          spellcheck="false"
+          autocomplete="off"
+        />
+        <label class="format" title="编辑格式">
+          <svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16" />
+          </svg>
+          <span id="language">自动识别</span>
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="m2 4 4 4 4-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            />
+          </svg>
+          <select id="format" aria-label="编辑格式" disabled></select>
+        </label>
+        <button id="action" hidden></button>
+        <button id="copy" hidden title="分享设置">分享</button>
+        <a href="/" aria-label="新建便签" title="随机新建一张便签">＋</a>
+      </header>
+      <textarea
+        readonly
+        aria-label="便签正文"
+        placeholder="直接输入，保存后可分享给他人…"
+        spellcheck="false"
+        autocomplete="off"
+      ></textarea>
+      <section id="code" hidden></section>
+      <article id="preview" aria-label="Markdown 预览" hidden></article>
+      <footer>
+        <span id="expiry">正在验证权限</span
+        ><output aria-live="polite">连接中</output>
+      </footer>
+    </main>
+  </body>
+</html>
